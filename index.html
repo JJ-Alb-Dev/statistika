@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>StatLab — Paneli i analizës statistikore</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #11141a;
+    --surface2: #181c24;
+    --border: #232837;
+    --accent: #00e5ff;
+    --accent2: #ff4ecd;
+    --accent3: #ffe548;
+    --accent4: #5dff8a;
+    --text: #e8eaf0;
+    --muted: #6b7694;
+    --danger: #ff4444;
+    --radius: 12px;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Sora', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Sfond me rrjetë të animuar */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Kryefaqja ── */
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(10,12,16,0.92);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex; align-items: center; gap: 1rem;
+    height: 60px;
+  }
+  .logo {
+    font-family: var(--mono);
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+  .logo span { color: var(--text); }
+  .logo .dot { color: var(--accent2); }
+  .badge {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 0.65rem;
+    font-family: var(--mono);
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .header-right { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
+  #status-pill {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 0.72rem; font-family: var(--mono);
+    color: var(--muted);
+  }
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.3s;
+  }
+  .status-dot.active { background: var(--accent4); box-shadow: 0 0 6px var(--accent4); }
+
+  /* ── Paraqitja kryesore ── */
+  main {
+    position: relative; z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 2rem;
+    display: flex; flex-direction: column; gap: 2rem;
+  }
+
+  /* ── Zona e ngarkimit ── */
+  #upload-section {
+    background: var(--surface);
+    border: 1.5px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 3rem 2rem;
+    text-align: center;
+    transition: border-color 0.2s, background 0.2s;
+    cursor: pointer;
+    position: relative;
+  }
+  #upload-section.drag-over {
+    border-color: var(--accent);
+    background: rgba(0,229,255,0.04);
+  }
+  #upload-section.has-file {
+    border-style: solid;
+    border-color: var(--accent4);
+    background: rgba(93,255,138,0.03);
+  }
+  .upload-icon {
+    font-size: 2.5rem; margin-bottom: 1rem;
+    display: block; opacity: 0.7;
+  }
+  .upload-title {
+    font-size: 1.1rem; font-weight: 600; margin-bottom: 0.4rem;
+  }
+  .upload-sub { color: var(--muted); font-size: 0.82rem; }
+  #file-input { display: none; }
+  .btn-upload {
+    display: inline-block;
+    margin-top: 1.2rem;
+    padding: 0.55rem 1.4rem;
+    background: var(--accent);
+    color: #000;
+    font-weight: 700;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    transition: opacity 0.2s;
+  }
+  .btn-upload:hover { opacity: 0.85; }
+  #file-info {
+    margin-top: 1rem;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--accent4);
+    display: none;
+  }
+
+  /* ── Zgjedhës flete / kolonash ── */
+  #config-section {
+    display: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    gap: 1rem;
+    flex-direction: column;
+  }
+  #config-section.visible { display: flex; }
+  .config-row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; }
+  .config-group { display: flex; flex-direction: column; gap: 6px; }
+  .config-group label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  select, input[type=number] {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  select:focus, input[type=number]:focus { border-color: var(--accent); }
+  .multi-select-group { display: flex; flex-direction: column; gap: 6px; }
+  .checkbox-list {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    max-height: 120px; overflow-y: auto;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+  }
+  .checkbox-item {
+    display: flex; align-items: center; gap: 5px;
+    cursor: pointer;
+  }
+  .checkbox-item input[type=checkbox] { accent-color: var(--accent); }
+  .checkbox-item span { font-size: 0.78rem; font-family: var(--mono); }
+
+  .btn-analyze {
+    padding: 0.6rem 1.6rem;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #000;
+    font-weight: 700;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    transition: opacity 0.2s, transform 0.15s;
+  }
+  .btn-analyze:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn-analyze:active { transform: translateY(0); }
+
+  /* ── Kartë seksioni ── */
+  .section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: none;
+  }
+  .section-card.visible { display: block; }
+  .card-header {
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 0.75rem;
+  }
+  .card-tag {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 4px;
+    font-weight: 700;
+  }
+  .tag-blue { background: rgba(0,229,255,0.12); color: var(--accent); }
+  .tag-pink { background: rgba(255,78,205,0.12); color: var(--accent2); }
+  .tag-yellow { background: rgba(255,229,72,0.12); color: var(--accent3); }
+  .tag-green { background: rgba(93,255,138,0.12); color: var(--accent4); }
+  .tag-purple { background: rgba(167,100,255,0.12); color: #a764ff; }
+  .card-title { font-weight: 600; font-size: 0.95rem; }
+  .card-body { padding: 1.5rem; }
+
+  /* ── Rrjeta grafikësh ── */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    gap: 1.5rem;
+  }
+  .chart-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+  }
+  .chart-box h4 {
+    font-size: 0.8rem;
+    font-family: var(--mono);
+    color: var(--muted);
+    margin-bottom: 1rem;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+  .chart-box canvas { max-height: 280px; }
+
+  /* ── Statistika përmbledhëse ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+  .stat-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.9rem 1rem;
+  }
+  .stat-label {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    font-family: var(--mono);
+    margin-bottom: 4px;
+  }
+  .stat-value {
+    font-size: 1.2rem;
+    font-weight: 700;
+    font-family: var(--mono);
+    color: var(--accent);
+  }
+
+  /* ── Tabela ── */
+  .table-scroll { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+    font-family: var(--mono);
+  }
+  thead th {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 0.6rem 0.9rem;
+    text-align: left;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    font-size: 0.67rem;
+    font-weight: 700;
+  }
+  tbody td {
+    border: 1px solid var(--border);
+    padding: 0.55rem 0.9rem;
+    color: var(--text);
+  }
+  tbody tr:hover td { background: rgba(255,255,255,0.025); }
+  .highlight-cell { color: var(--accent); font-weight: 700; }
+  .sig-cell { color: var(--accent4); font-weight: 700; }
+  .danger-cell { color: var(--danger); }
+
+  /* ── Përmbledhje regresioni ── */
+  .equation-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent2);
+    border-radius: 8px;
+    padding: 1rem 1.2rem;
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    color: var(--accent2);
+    margin-bottom: 1.25rem;
+  }
+  .equation-box small { display: block; color: var(--muted); font-size: 0.7rem; margin-top: 4px; }
+
+  /* ── Navigacion skedash ── */
+  .tab-nav {
+    display: flex; flex-wrap: wrap; gap: 4px;
+    margin-bottom: 1.25rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0;
+  }
+  .tab-btn {
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    padding: 0.5rem 1rem;
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.5px;
+    transition: color 0.2s, border-color 0.2s;
+    margin-bottom: -1px;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Ngarkues rrotullues ── */
+  #loading {
+    display: none;
+    position: fixed; inset: 0; z-index: 999;
+    background: rgba(10,12,16,0.8);
+    backdrop-filter: blur(4px);
+    align-items: center; justify-content: center;
+    flex-direction: column; gap: 1rem;
+  }
+  #loading.show { display: flex; }
+  .spinner {
+    width: 42px; height: 42px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); }
+
+  /* ── Njoftim (toast) ── */
+  #toast {
+    position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 999;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.75rem 1.25rem;
+    font-family: var(--mono); font-size: 0.78rem;
+    display: none; align-items: center; gap: 0.5rem;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+    animation: slideUp 0.3s ease;
+    max-width: 320px;
+  }
+  #toast.show { display: flex; }
+  #toast.error { border-color: var(--danger); color: var(--danger); }
+  #toast.success { border-color: var(--accent4); color: var(--accent4); }
+  @keyframes slideUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+
+  .section-divider {
+    display: flex; align-items: center; gap: 1rem;
+    color: var(--muted); font-size: 0.7rem;
+    font-family: var(--mono); text-transform: uppercase; letter-spacing: 1px;
+    margin: 0.5rem 0;
+  }
+  .section-divider::before, .section-divider::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  .regression-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  @media (max-width: 700px) {
+    .regression-grid { grid-template-columns: 1fr; }
+    .charts-grid { grid-template-columns: 1fr; }
+    main { padding: 1rem; }
+  }
+
+  .info-pill {
+    display: inline-block;
+    font-family: var(--mono); font-size: 0.68rem;
+    background: rgba(0,229,255,0.07);
+    border: 1px solid rgba(0,229,255,0.2);
+    color: var(--accent);
+    padding: 3px 10px; border-radius: 20px;
+    margin-bottom: 1rem;
+  }
+
+  .corr-matrix {
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+  }
+  .corr-matrix table { border-collapse: collapse; }
+  .corr-matrix td, .corr-matrix th {
+    padding: 6px 12px;
+    text-align: center;
+    border: 1px solid var(--border);
+  }
+  .corr-matrix th { background: var(--surface2); color: var(--muted); font-size: 0.65rem; }
+
+  .interval-params {
+    display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;
+    margin-bottom: 1.25rem;
+    padding: 1rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="spinner"></div>
+  <div class="loading-text">Duke përpunuar të dhënat…</div>
+</div>
+
+<div id="toast"></div>
+
+<header>
+  <div class="logo">Stat<span>Lab</span><span class="dot">.</span></div>
+  <div class="badge">v1.0</div>
+  <div class="header-right">
+    <div id="status-pill">
+      <div class="status-dot" id="status-dot"></div>
+      <span id="status-text">Asnjë skedar i ngarkuar</span>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- Ngarkimi -->
+  <div id="upload-section">
+    <span class="upload-icon">📊</span>
+    <div class="upload-title">Hidhni skedarin Excel këtu</div>
+    <div class="upload-sub">Mbështet formate .xlsx, .xls dhe CSV</div>
+    <label for="file-input" class="btn-upload">Zgjidh skedarin</label>
+    <input type="file" id="file-input" accept=".xlsx,.xls,.csv" />
+    <div id="file-info"></div>
+  </div>
+
+  <!-- Konfigurimi -->
+  <div id="config-section">
+    <div class="section-divider">Konfigurimi</div>
+    <div class="config-row">
+      <div class="config-group">
+        <label>Fleta (sheet)</label>
+        <select id="sheet-select"></select>
+      </div>
+      <div class="config-group">
+        <label>Variabla e varur (Y)</label>
+        <select id="y-col"></select>
+      </div>
+      <div class="multi-select-group config-group">
+        <label>Variabla të pavarura (X) — regresioni</label>
+        <div class="checkbox-list" id="x-cols-list"></div>
+      </div>
+      <div class="config-group">
+        <label>Kolona Faktori A (ANOVA 1-drejtimesh)</label>
+        <select id="factor-a"></select>
+      </div>
+      <div class="config-group">
+        <label>Kolona Faktori B (ANOVA 2-drejtimesh)</label>
+        <select id="factor-b"></select>
+      </div>
+      <div class="config-group">
+        <label>Kolona kohë / datë</label>
+        <select id="time-col"></select>
+      </div>
+    </div>
+    <div>
+      <button class="btn-analyze" id="analyze-btn">⚙ Ekzekuto analizën</button>
+    </div>
+  </div>
+
+  <!-- Grafikët përmbledhës -->
+  <div class="section-card" id="sec-overview">
+    <div class="card-header">
+      <span class="card-tag tag-blue">01</span>
+      <div class="card-title">Vështrim i përgjithshëm dhe statistika përshkruese</div>
+    </div>
+    <div class="card-body">
+      <div id="summary-stats" class="stats-grid"></div>
+      <div class="charts-grid" id="overview-charts"></div>
+    </div>
+  </div>
+
+  <!-- ANOVA njëdrejtimesh -->
+  <div class="section-card" id="sec-anova1">
+    <div class="card-header">
+      <span class="card-tag tag-pink">02</span>
+      <div class="card-title">Variacion me një faktor (ANOVA njëdrejtimesh)</div>
+    </div>
+    <div class="card-body">
+      <div id="anova1-content"></div>
+    </div>
+  </div>
+
+  <!-- ANOVA dy drejtimesh -->
+  <div class="section-card" id="sec-anova2">
+    <div class="card-header">
+      <span class="card-tag tag-yellow">03</span>
+      <div class="card-title">Variacion me dy faktorë (ANOVA dy drejtimesh)</div>
+    </div>
+    <div class="card-body">
+      <div id="anova2-content"></div>
+    </div>
+  </div>
+
+  <!-- Regresion linear -->
+  <div class="section-card" id="sec-regression">
+    <div class="card-header">
+      <span class="card-tag tag-purple">04</span>
+      <div class="card-title">Analiza e regresionit linear</div>
+    </div>
+    <div class="card-body">
+      <div id="regression-content"></div>
+    </div>
+  </div>
+
+  <!-- Analiza kohore -->
+  <div class="section-card" id="sec-time">
+    <div class="card-header">
+      <span class="card-tag tag-green">05</span>
+      <div class="card-title">Analiza e intervaleve kohore</div>
+    </div>
+    <div class="card-body">
+      <div id="time-content"></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ──────────────────────────────────────────────────────────
+//  VARIABLAT GLOBALE
+// ──────────────────────────────────────────────────────────
+let workbook = null;
+let sheetData = [];
+let headers = [];
+let chartInstances = [];
+
+// ──────────────────────────────────────────────────────────
+//  FUNKSIONE NDIHMËSE
+// ──────────────────────────────────────────────────────────
+function showLoading() { document.getElementById('loading').classList.add('show'); }
+function hideLoading() { document.getElementById('loading').classList.remove('show'); }
+
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = (type==='success'?'✓ ':'✕ ') + msg;
+  t.className = `show ${type}`;
+  setTimeout(()=>{ t.className=''; }, 3500);
+}
+
+function destroyCharts() {
+  chartInstances.forEach(c => c.destroy());
+  chartInstances = [];
+}
+
+function setStatus(text, active=false) {
+  document.getElementById('status-text').textContent = text;
+  document.getElementById('status-dot').className = 'status-dot' + (active?' active':'');
+}
+
+function numVal(v) {
+  const n = parseFloat(v);
+  return isNaN(n) ? null : n;
+}
+
+function numCols(colName) {
+  return sheetData.map(r => numVal(r[colName])).filter(v => v !== null);
+}
+
+function mean(arr) {
+  if (!arr.length) return 0;
+  return arr.reduce((a,b)=>a+b,0)/arr.length;
+}
+function variance(arr) {
+  if (arr.length < 2) return 0;
+  const m = mean(arr);
+  return arr.reduce((a,b)=>a+(b-m)**2,0)/(arr.length-1);
+}
+function stddev(arr) { return Math.sqrt(variance(arr)); }
+function median(arr) {
+  const s = [...arr].sort((a,b)=>a-b);
+  const m = Math.floor(s.length/2);
+  return s.length%2 ? s[m] : (s[m-1]+s[m])/2;
+}
+function skewness(arr) {
+  const n=arr.length, m=mean(arr), s=stddev(arr);
+  if (!s||n<3) return 0;
+  return (n/((n-1)*(n-2))) * arr.reduce((a,b)=>a+((b-m)/s)**3,0);
+}
+function kurtosis(arr) {
+  const n=arr.length, m=mean(arr), s=stddev(arr);
+  if (!s||n<4) return 0;
+  const k = arr.reduce((a,b)=>a+((b-m)/s)**4,0);
+  return ((n*(n+1))/((n-1)*(n-2)*(n-3)))*k - (3*(n-1)**2)/((n-2)*(n-3));
+}
+
+function fDist(f, df1, df2) {
+  // Aproksim për vlerën-p të shpërndarjes F
+  if (f <= 0) return 1;
+  function betaInc(a,b,x){
+    // Aproksim me thyesë të vazhdueshme
+    if(x<0||x>1) return 0;
+    if(x===0) return 0;
+    if(x===1) return 1;
+    const lbeta = lgamma(a)+lgamma(b)-lgamma(a+b);
+    let result=0;
+    const maxIt=200;
+    let qab=a+b, qap=a+1, qam=a-1;
+    let c=1, d=1-qab*x/qap;
+    if(Math.abs(d)<1e-30) d=1e-30;
+    d=1/d; let h=d;
+    for(let m=1;m<=maxIt;m++){
+      let m2=2*m;
+      let aa=m*(b-m)*x/((qam+m2)*(a+m2));
+      d=1+aa*d; if(Math.abs(d)<1e-30)d=1e-30;
+      c=1+aa/c; if(Math.abs(c)<1e-30)c=1e-30;
+      d=1/d; h*=d*c;
+      aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));
+      d=1+aa*d; if(Math.abs(d)<1e-30)d=1e-30;
+      c=1+aa/c; if(Math.abs(c)<1e-30)c=1e-30;
+      d=1/d; let del=d*c; h*=del;
+      if(Math.abs(del-1)<1e-10) break;
+    }
+    return Math.exp(a*Math.log(x)+b*Math.log(1-x)-lbeta)*h/a;
+  }
+  function lgamma(x){
+    const g=7;
+    const c=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+    if(x<0.5) return Math.log(Math.PI/Math.sin(Math.PI*x))-lgamma(1-x);
+    x--;
+    let a=c[0];
+    for(let i=1;i<g+2;i++) a+=c[i]/(x+i);
+    const t=x+g+0.5;
+    return 0.5*Math.log(2*Math.PI)+(x+0.5)*Math.log(t)-t+Math.log(a);
+  }
+  const x = df2/(df2+df1*f);
+  return betaInc(df2/2, df1/2, x);
+}
+
+function tDist(t, df) {
+  // Aproksim dykahësh i vlerës-p
+  const x = df/(df+t*t);
+  function betaReg(a,b,x){
+    if(x<=0)return 0; if(x>=1)return 1;
+    const maxIt=200;
+    let qab=a+b,qap=a+1,qam=a-1;
+    let c=1,d=1-qab*x/qap;
+    if(Math.abs(d)<1e-30)d=1e-30; d=1/d; let h=d;
+    for(let m=1;m<=maxIt;m++){
+      let m2=2*m;
+      let aa=m*(b-m)*x/((qam+m2)*(a+m2));
+      d=1+aa*d;if(Math.abs(d)<1e-30)d=1e-30;
+      c=1+aa/c;if(Math.abs(c)<1e-30)c=1e-30;
+      d=1/d;h*=d*c;
+      aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));
+      d=1+aa*d;if(Math.abs(d)<1e-30)d=1e-30;
+      c=1+aa/c;if(Math.abs(c)<1e-30)c=1e-30;
+      d=1/d;let del=d*c;h*=del;
+      if(Math.abs(del-1)<1e-10)break;
+    }
+    function lgamma(x){const g=7;const c=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];if(x<0.5)return Math.log(Math.PI/Math.sin(Math.PI*x))-lgamma(1-x);x--;let a=c[0];for(let i=1;i<g+2;i++)a+=c[i]/(x+i);const t=x+g+0.5;return 0.5*Math.log(2*Math.PI)+(x+0.5)*Math.log(t)-t+Math.log(a);}
+    const lb=lgamma(a)+lgamma(b)-lgamma(a+b);
+    return Math.exp(a*Math.log(x)+b*Math.log(1-x)-lb)*h/a;
+  }
+  return betaReg(df/2, 0.5, x);
+}
+
+function fmt(n, d=4) {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  return parseFloat(n.toFixed(d));
+}
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+
+/** Ndërthur vlerat numerike të dy kolonave sipas rreshtave (të njëjtat vëzhgime). */
+function pairedNumeric(ca, cb) {
+  const pairs = [];
+  sheetData.forEach(r => {
+    const va = numVal(r[ca]), vb = numVal(r[cb]);
+    if (va !== null && vb !== null) pairs.push([va, vb]);
+  });
+  return pairs;
+}
+
+function sigStar(p) {
+  if (p < 0.001) return '***';
+  if (p < 0.01) return '**';
+  if (p < 0.05) return '*';
+  return 'ns';
+}
+
+const COLORS = ['#00e5ff','#ff4ecd','#ffe548','#5dff8a','#a764ff','#ff8c42','#4ecbff','#ff6b8a'];
+
+// ──────────────────────────────────────────────────────────
+//  MENAXHIMI I SKEDARËVE
+// ──────────────────────────────────────────────────────────
+document.getElementById('upload-section').addEventListener('click', e=>{
+  if(e.target.classList.contains('btn-upload')||e.target===document.getElementById('file-input')) return;
+  document.getElementById('file-input').click();
+});
+document.getElementById('file-input').addEventListener('change', e=>{
+  if(e.target.files[0]) loadFile(e.target.files[0]);
+});
+
+const uploadSec = document.getElementById('upload-section');
+uploadSec.addEventListener('dragover', e=>{ e.preventDefault(); uploadSec.classList.add('drag-over'); });
+uploadSec.addEventListener('dragleave', ()=> uploadSec.classList.remove('drag-over'));
+uploadSec.addEventListener('drop', e=>{
+  e.preventDefault(); uploadSec.classList.remove('drag-over');
+  if(e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+
+function loadFile(file) {
+  showLoading();
+  const reader = new FileReader();
+  reader.onerror = () => {
+    hideLoading();
+    showToast('Nuk mund të lexohej skedari', 'error');
+  };
+  reader.onload = e => {
+    try {
+      const nameLower = (file.name || '').toLowerCase();
+      const isTextCsv = nameLower.endsWith('.csv');
+      let workbookOpts = { type:'array', cellDates:true };
+      let payload;
+      if (isTextCsv && typeof e.target.result === 'string') {
+        workbookOpts = { type:'string', cellDates:true };
+        payload = e.target.result;
+      } else {
+        payload = new Uint8Array(e.target.result);
+      }
+      workbook = XLSX.read(payload, workbookOpts);
+      populateSheetSelect();
+      uploadSec.classList.add('has-file');
+      document.getElementById('file-info').style.display = 'block';
+      document.getElementById('file-info').textContent =
+        `✓ ${file.name}  (${(file.size/1024).toFixed(1)} KB)`;
+      setStatus(file.name, true);
+      showToast('Skedari u ngarkua me sukses', 'success');
+    } catch(err) {
+      showToast('Nuk mund të interpretohej skedari: '+err.message, 'error');
+    }
+    hideLoading();
+  };
+  const nameLower = (file.name || '').toLowerCase();
+  if (nameLower.endsWith('.csv')) {
+    reader.readAsText(file);
+  } else {
+    reader.readAsArrayBuffer(file);
+  }
+}
+
+function populateSheetSelect() {
+  const sel = document.getElementById('sheet-select');
+  sel.innerHTML = '';
+  workbook.SheetNames.forEach(n=>{
+    const o = document.createElement('option');
+    o.value = o.textContent = n;
+    sel.appendChild(o);
+  });
+  sel.onchange = loadSheet;
+  loadSheet();
+  document.getElementById('config-section').classList.add('visible');
+}
+
+function loadSheet() {
+  const name = document.getElementById('sheet-select').value;
+  const ws = workbook.Sheets[name];
+  const raw = XLSX.utils.sheet_to_json(ws, { defval: '' });
+  sheetData = raw;
+  headers = raw.length ? Object.keys(raw[0]) : [];
+  populateColSelects();
+}
+
+function populateColSelects() {
+  ['y-col','factor-a','factor-b','time-col'].forEach(id=>{
+    const sel = document.getElementById(id);
+    sel.innerHTML = '<option value="">— zgjidhni —</option>';
+    headers.forEach(h=>{ const o=document.createElement('option'); o.value=o.textContent=h; sel.appendChild(o); });
+  });
+// Lista me kutiza për X
+  const list = document.getElementById('x-cols-list');
+  list.innerHTML = '';
+  headers.forEach(h=>{
+    const lbl = document.createElement('label');
+    lbl.className = 'checkbox-item';
+    lbl.innerHTML = `<input type="checkbox" value="${h}"><span>${h}</span>`;
+    list.appendChild(lbl);
+  });
+// Parazgjedhje: Y = kolona numerike e parë
+  const numH = headers.filter(h=> sheetData.some(r=>numVal(r[h])!==null));
+  if(numH.length) document.getElementById('y-col').value = numH[0];
+}
+
+// ──────────────────────────────────────────────────────────
+//  ANALIZA
+// ──────────────────────────────────────────────────────────
+document.getElementById('analyze-btn').addEventListener('click', runAnalysis);
+
+function runAnalysis() {
+  if (!workbook) {
+    showToast('Ngarkoni së pari një skedar të dhënash', 'error');
+    return;
+  }
+  showLoading();
+  setTimeout(()=>{
+    try {
+      destroyCharts();
+      buildOverview();
+      buildAnova1();
+      buildAnova2();
+      buildRegression();
+      buildTimeAnalysis();
+      document.querySelectorAll('.section-card').forEach(c=>c.classList.add('visible'));
+      showToast('Analiza përfundoi!', 'success');
+    } catch(err) {
+      showToast('Gabim: '+err.message, 'error');
+      console.error(err);
+    }
+    hideLoading();
+  }, 50);
+}
+
+// ──────────────────────────────────────────────────────────
+//  01 PASQYRA
+// ──────────────────────────────────────────────────────────
+function buildOverview() {
+  const yCol = document.getElementById('y-col').value;
+  const container = document.getElementById('summary-stats');
+  const chartsEl = document.getElementById('overview-charts');
+  container.innerHTML = '';
+  chartsEl.innerHTML = '';
+
+  const numericHeaders = headers.filter(h=> sheetData.some(r=>numVal(r[h])!==null));
+
+// Statistika përshkruese për Y të zgjedhur
+  if (yCol) {
+    const vals = numCols(yCol).filter(v=>v!==null);
+    if (!vals.length) {
+      container.innerHTML = '<div class="stat-card" style="grid-column:1/-1"><div class="stat-label">Variabla e varur</div><div class="stat-value" style="font-size:0.85rem;color:var(--muted)">Nuk ka vlera numerike në këtë kolonë</div></div>';
+    } else {
+    const stats = [
+      { label:'N', value: vals.length },
+      { label:'Mesatarja', value: fmt(mean(vals),3) },
+      { label:'Mesorja', value: fmt(median(vals),3) },
+      { label:'Shk. std', value: fmt(stddev(vals),3) },
+      { label:'Min', value: fmt(Math.min(...vals),3) },
+      { label:'Maks', value: fmt(Math.max(...vals),3) },
+      { label:'Asimetria', value: fmt(skewness(vals),3) },
+      { label:'Kurtosi', value: fmt(kurtosis(vals),3) },
+    ];
+    stats.forEach(s=>{
+      container.insertAdjacentHTML('beforeend',
+        `<div class="stat-card"><div class="stat-label">${s.label}</div><div class="stat-value">${s.value}</div></div>`);
+    });
+
+    // Histogrami
+    const hBox = document.createElement('div');
+    hBox.className = 'chart-box';
+    hBox.innerHTML = `<h4>Shpërndarja — ${escapeHtml(yCol)}</h4><canvas id="hist-chart"></canvas>`;
+    chartsEl.appendChild(hBox);
+    const bins = 12;
+    const mn=Math.min(...vals), mx=Math.max(...vals), bw=(mx-mn)/bins||1;
+    const buckets = Array(bins).fill(0);
+    const labels = [];
+    for(let i=0;i<bins;i++) labels.push(fmt(mn+i*bw,2));
+    vals.forEach(v=>{ let b=Math.floor((v-mn)/bw); if(b>=bins)b=bins-1; buckets[b]++; });
+    chartInstances.push(new Chart(document.getElementById('hist-chart'), {
+      type:'bar',
+      data:{ labels, datasets:[{ label:'Frekuenca', data:buckets,
+        backgroundColor:'rgba(0,229,255,0.5)', borderColor:'#00e5ff', borderWidth:1 }]},
+      options:{ plugins:{legend:{display:false}}, scales:{ x:{ticks:{color:'#6b7694'},grid:{color:'#232837'}}, y:{ticks:{color:'#6b7694'},grid:{color:'#232837'}} } }
+    }));
+
+    // Diagram kutie me scatter
+    const bpBox = document.createElement('div');
+    bpBox.className = 'chart-box';
+    bpBox.innerHTML = `<h4>Diagram kutie — ${escapeHtml(yCol)}</h4><canvas id="box-chart"></canvas>`;
+    chartsEl.appendChild(bpBox);
+    const sorted=[...vals].sort((a,b)=>a-b);
+    const q1=sorted[Math.floor(sorted.length*0.25)];
+    const q3=sorted[Math.floor(sorted.length*0.75)];
+    const med=median(vals);
+    const mn2=Math.min(...vals), mx2=Math.max(...vals);
+    chartInstances.push(new Chart(document.getElementById('box-chart'),{
+      type:'bar',
+      data:{ labels:['Min','Q1','Mesorja','Q3','Maks'],
+        datasets:[{ data:[mn2,q1,med,q3,mx2], backgroundColor:['#232837','rgba(0,229,255,0.3)','#00e5ff','rgba(255,78,205,0.3)','#232837'], borderColor:'#00e5ff', borderWidth:1 }]},
+      options:{ plugins:{legend:{display:false}}, indexAxis:'y', scales:{ x:{ticks:{color:'#6b7694'},grid:{color:'#232837'}}, y:{ticks:{color:'#6b7694'},grid:{color:'#232837'}} } }
+    }));
+    }
+  }
+
+// Korrelacion shumëvariablash
+  if (numericHeaders.length > 1) {
+    const corrBox = document.createElement('div');
+    corrBox.className = 'chart-box';
+    corrBox.innerHTML = `<h4>Matrica e korrelacionit</h4><div class="corr-matrix" id="corr-matrix-div"></div>`;
+    chartsEl.appendChild(corrBox);
+
+    const cols = numericHeaders.slice(0,8);
+    let html = '<table><thead><tr><th></th>';
+    cols.forEach(c=>{ html+=`<th>${escapeHtml(c)}</th>`; });
+    html+='</tr></thead><tbody>';
+    cols.forEach(ca=>{
+      html+=`<tr><th>${escapeHtml(ca)}</th>`;
+      cols.forEach(cb=>{
+        const pairs = pairedNumeric(ca, cb);
+        const r = pearsonRPairs(pairs);
+        const color = r>0.7?'var(--accent4)':r<-0.7?'var(--danger)':r>0.4?'rgba(0,229,255,0.6)':'';
+        html+=`<td style="color:${color}">${fmt(r,2)}</td>`;
+      });
+      html+='</tr>';
+    });
+    html+='</tbody></table>';
+    document.getElementById('corr-matrix-div').innerHTML = html;
+
+// Diagram shpërndarje për dy numerikat e para
+    const scBox = document.createElement('div');
+    scBox.className = 'chart-box';
+    scBox.innerHTML = `<h4>Shpërndarje — ${escapeHtml(numericHeaders[0])} vs ${escapeHtml(numericHeaders[1])}</h4><canvas id="scatter-chart"></canvas>`;
+    chartsEl.appendChild(scBox);
+    const pts = pairedNumeric(numericHeaders[0], numericHeaders[1]).map(([x,y])=>({x,y}));
+    chartInstances.push(new Chart(document.getElementById('scatter-chart'),{
+      type:'scatter',
+      data:{ datasets:[{ label:'', data:pts, backgroundColor:'rgba(0,229,255,0.4)', borderColor:'#00e5ff', pointRadius:3 }]},
+      options:{ plugins:{legend:{display:false}}, scales:{ x:{ticks:{color:'#6b7694'},grid:{color:'#232837'},title:{display:true,text:numericHeaders[0],color:'#6b7694'}}, y:{ticks:{color:'#6b7694'},grid:{color:'#232837'},title:{display:true,text:numericHeaders[1],color:'#6b7694'}} } }
+    }));
+  }
+
+// Grafik shtyllash për mesataret numerike
+  if (numericHeaders.length > 1) {
+    const barBox = document.createElement('div');
+    barBox.className = 'chart-box';
+    barBox.innerHTML = `<h4>Krahasimi i mesatareve të variablave</h4><canvas id="means-chart"></canvas>`;
+    chartsEl.appendChild(barBox);
+    const means = numericHeaders.map(h=>mean(numCols(h)));
+    chartInstances.push(new Chart(document.getElementById('means-chart'),{
+      type:'bar',
+      data:{ labels:numericHeaders, datasets:[{ label:'Mesatarja', data:means, backgroundColor:numericHeaders.map((_,i)=>COLORS[i%COLORS.length]+'88'), borderColor:numericHeaders.map((_,i)=>COLORS[i%COLORS.length]), borderWidth:1.5 }]},
+      options:{ plugins:{legend:{display:false}}, scales:{ x:{ticks:{color:'#6b7694'},grid:{color:'#232837'}}, y:{ticks:{color:'#6b7694'},grid:{color:'#232837'}} } }
+    }));
+  }
+}
+
+/** Pearson r nga çifte [[x,y], ...] (rreshta të një-suara). */
+function pearsonRPairs(pairs) {
+  const n = pairs.length;
+  if (n < 2) return 0;
+  const xs = pairs.map(p=>p[0]), ys = pairs.map(p=>p[1]);
+  const mx = mean(xs), my = mean(ys);
+  let num = 0, dx = 0, dy = 0;
+  for (let i = 0; i < n; i++) {
+    const px = xs[i] - mx, py = ys[i] - my;
+    num += px * py;
+    dx += px * px;
+    dy += py * py;
+  }
+  return dx && dy ? num / Math.sqrt(dx * dy) : 0;
+}
+
+// ──────────────────────────────────────────────────────────
+//  02 ANOVA NJËDREJTIMESH
+// ──────────────────────────────────────────────────────────
+function buildAnova1() {
+  const yCol = document.getElementById('y-col').value;
+  const factorA = document.getElementById('factor-a').value;
+  const el = document.getElementById('anova1-content');
+  el.innerHTML = '';
+
+  if (!yCol || !factorA) {
+    el.innerHTML = '<div class="info-pill">Zgjidhni kolonat Y dhe Faktorin A për të ekzekutuar ANOVA-n</div>';
+    return;
+  }
+
+// Grupo të dhënat sipas faktorit A
+  const groups = {};
+  sheetData.forEach(row=>{
+    const g = row[factorA]; const v = numVal(row[yCol]);
+    if(v===null) return;
+    if(!groups[g]) groups[g]=[];
+    groups[g].push(v);
+  });
+  const groupNames = Object.keys(groups);
+  const k = groupNames.length;
+  const allVals = Object.values(groups).flat();
+  const N = allVals.length;
+  const dfB = k - 1;
+  const dfW = N - k;
+
+  if (k < 2) {
+    el.innerHTML = '<div class="info-pill">ANOVA njëdrejtimesh kërkon të paktën dy grupe me vlera numerike Y.</div>';
+    return;
+  }
+  if (dfW <= 0 || dfB <= 0) {
+    el.innerHTML = '<div class="info-pill">Shumë pak vëzhgime për ANOVA (df brenda grupeve duhet të jetë pozitive).</div>';
+    return;
+  }
+
+  const grandMean = mean(allVals);
+
+// Llogaritjet SS
+  let SSB=0, SSW=0;
+  groupNames.forEach(g=>{
+    const n_i=groups[g].length, m_i=mean(groups[g]);
+    SSB += n_i*(m_i-grandMean)**2;
+    groups[g].forEach(v=>{ SSW += (v-m_i)**2; });
+  });
+  const SST = SSB+SSW;
+  const dfT=N-1;
+  const MSB=SSB/dfB, MSW=SSW/dfW;
+  const F=MSW>0?MSB/MSW:0;
+  const pVal=fDist(F,dfB,dfW);
+
+  let html = `
+    <div class="info-pill">Faktori: ${factorA}  |  Grupe: ${k}  |  N: ${N}</div>
+    <div class="section-divider">Tabela ANOVA</div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Burimi</th><th>SS</th><th>df</th><th>MS</th><th>F</th><th>vlera-p</th><th>Shenja</th></tr></thead>
+      <tbody>
+        <tr><td>Mes grupeve</td><td>${fmt(SSB,4)}</td><td>${dfB}</td><td>${fmt(MSB,4)}</td><td class="highlight-cell">${fmt(F,4)}</td><td>${fmt(pVal,4)}</td><td class="${pVal<0.05?'sig-cell':'danger-cell'}">${sigStar(pVal)}</td></tr>
+        <tr><td>Brenda grupeve</td><td>${fmt(SSW,4)}</td><td>${dfW}</td><td>${fmt(MSW,4)}</td><td>—</td><td>—</td><td>—</td></tr>
+        <tr><td>Totali</td><td>${fmt(SST,4)}</td><td>${dfT}</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+      </tbody>
+    </table></div>
+    <br>
+    <div class="section-divider">Statistikat e grupeve</div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Grupi</th><th>N</th><th>Mesatarja</th><th>Shk. std</th><th>Min</th><th>Maks</th></tr></thead>
+      <tbody>`;
+  groupNames.forEach(g=>{
+    const v=groups[g];
+    html+=`<tr><td>${escapeHtml(g)}</td><td>${v.length}</td><td>${fmt(mean(v),3)}</td><td>${fmt(stddev(v),3)}</td><td>${fmt(Math.min(...v),3)}</td><td>${fmt(Math.max(...v),3)}</td></tr>`;
+  });
+  html+=`</tbody></table></div>
+    <br><div class="charts-grid">
+      <div class="chart-box"><h4>Mesataret e grupeve ± shk. std</h4><canvas id="anova1-bar"></canvas></div>
+      <div class="chart-box"><h4>Diagram kutie sipas grupit</h4><canvas id="anova1-box"></canvas></div>
+    </div>`;
+  el.innerHTML = html;
+
+  const means1 = groupNames.map(g=>mean(groups[g]));
+  const sds1 = groupNames.map(g=>stddev(groups[g]));
+  chartInstances.push(new Chart(document.getElementById('anova1-bar'),{
+    type:'bar',
+    data:{labels:groupNames, datasets:[
+      {label:'Mesatarja', data:means1, backgroundColor:groupNames.map((_,i)=>COLORS[i%COLORS.length]+'77'), borderColor:groupNames.map((_,i)=>COLORS[i%COLORS.length]), borderWidth:1.5},
+    ]},
+    options:{plugins:{legend:{display:false}}, scales:{x:{ticks:{color:'#6b7694'},grid:{color:'#232837'}},y:{ticks:{color:'#6b7694'},grid:{color:'#232837'}}}}
+  }));
+
+// Shirit gabimi përmes shpërndarjes
+  const errDatasets = groupNames.map((g,i)=>{
+    const m=means1[i], s=sds1[i];
+    return { label:g, data:[{x:i, y:m+s},{x:i, y:m},{x:i, y:m-s}],
+      borderColor:COLORS[i%COLORS.length], backgroundColor:COLORS[i%COLORS.length]+'44', showLine:true, pointRadius:[3,6,3], fill:false };
+  });
+  chartInstances.push(new Chart(document.getElementById('anova1-box'),{
+    type:'scatter',
+    data:{datasets:errDatasets},
+    options:{plugins:{legend:{display:groupNames.length<=6}}, scales:{
+      x:{ticks:{color:'#6b7694',callback:(_,i)=>groupNames[i]||''},grid:{color:'#232837'}},
+      y:{ticks:{color:'#6b7694'},grid:{color:'#232837'}}
+    }}
+  }));
+}
+
+// ──────────────────────────────────────────────────────────
+//  03 ANOVA DY DREJTIMESH
+// ──────────────────────────────────────────────────────────
+function buildAnova2() {
+  const yCol = document.getElementById('y-col').value;
+  const factorA = document.getElementById('factor-a').value;
+  const factorB = document.getElementById('factor-b').value;
+  const el = document.getElementById('anova2-content');
+  el.innerHTML = '';
+
+  if (!yCol || !factorA || !factorB) {
+    el.innerHTML = '<div class="info-pill">Zgjidhni Y, Faktorin A dhe Faktorin B për ANOVA dy drejtimesh</div>';
+    return;
+  }
+
+// Mbledh qelizat
+  const levelsA = [...new Set(sheetData.map(r=>r[factorA]))].filter(v=>v!=='');
+  const levelsB = [...new Set(sheetData.map(r=>r[factorB]))].filter(v=>v!=='');
+
+  if (levelsA.length < 2 || levelsB.length < 2) {
+    el.innerHTML = '<div class="info-pill">ANOVA dy drejtimesh kërkon të paktën dy nivele për Faktorin A dhe B.</div>';
+    return;
+  }
+
+  const cells = {};
+  levelsA.forEach(a=>{ levelsB.forEach(b=>{ cells[`${a}|${b}`]=[]; }); });
+  sheetData.forEach(row=>{
+    const a=row[factorA], b=row[factorB], v=numVal(row[yCol]);
+    if(v===null) return;
+    const key=`${a}|${b}`;
+    if(cells[key]) cells[key].push(v);
+  });
+
+  const allVals = Object.values(cells).flat();
+  const N = allVals.length;
+  const GM = mean(allVals);
+
+// Mesataret margjinale
+  const meanA={}, meanB={};
+  levelsA.forEach(a=>{ const v=levelsB.flatMap(b=>cells[`${a}|${b}`]); meanA[a]=mean(v); });
+  levelsB.forEach(b=>{ const v=levelsA.flatMap(a=>cells[`${a}|${b}`]); meanB[b]=mean(v); });
+
+  // Shumat katrore (SS)
+  let SSA=0, SSB2=0, SSAB=0, SSE=0;
+  levelsA.forEach(a=>{ SSA+=levelsB.flatMap(b=>cells[`${a}|${b}`]).length * (meanA[a]-GM)**2; });
+  levelsB.forEach(b=>{ SSB2+=levelsA.flatMap(a=>cells[`${a}|${b}`]).length * (meanB[b]-GM)**2; });
+  levelsA.forEach(a=>{
+    levelsB.forEach(b=>{
+      const v=cells[`${a}|${b}`], nm=v.length, cm=mean(v);
+      SSAB += nm*(cm-meanA[a]-meanB[b]+GM)**2;
+      v.forEach(x=>{ SSE+=(x-cm)**2; });
+    });
+  });
+
+  const dfA=levelsA.length-1, dfB=levelsB.length-1, dfAB=dfA*dfB;
+  const dfE = N - levelsA.length*levelsB.length;
+  if (dfE <= 0 || dfA <= 0 || dfB <= 0) {
+    el.innerHTML = '<div class="info-pill">Shumë pak vëzhgime ose qeliza faktoriale të paplota për ANOVA dy drejtimesh.</div>';
+    return;
+  }
+  const MSA=SSA/dfA, MSB2=SSB2/dfB, MSAB=SSAB/dfAB, MSE=SSE/dfE;
+  const FA=MSE>0?MSA/MSE:0, FB=MSE>0?MSB2/MSE:0, FAB=MSE>0?MSAB/MSE:0;
+  const pA=fDist(FA,dfA,dfE), pB=fDist(FB,dfB,dfE), pAB=fDist(FAB,dfAB,dfE);
+
+  let html = `
+    <div class="info-pill">Faktori A: ${factorA} (${levelsA.length} nivele)  |  Faktori B: ${factorB} (${levelsB.length} nivele)  |  N: ${N}</div>
+    <div class="section-divider">Tabela ANOVA dy drejtimesh</div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Burimi</th><th>SS</th><th>df</th><th>MS</th><th>F</th><th>vlera-p</th><th>Shenja</th></tr></thead>
+      <tbody>
+        <tr><td>${factorA} (A)</td><td>${fmt(SSA,4)}</td><td>${dfA}</td><td>${fmt(MSA,4)}</td><td class="highlight-cell">${fmt(FA,4)}</td><td>${fmt(pA,4)}</td><td class="${pA<0.05?'sig-cell':'danger-cell'}">${sigStar(pA)}</td></tr>
+        <tr><td>${factorB} (B)</td><td>${fmt(SSB2,4)}</td><td>${dfB}</td><td>${fmt(MSB2,4)}</td><td class="highlight-cell">${fmt(FB,4)}</td><td>${fmt(pB,4)}</td><td class="${pB<0.05?'sig-cell':'danger-cell'}">${sigStar(pB)}</td></tr>
+        <tr><td>Ndërveprimi A×B</td><td>${fmt(SSAB,4)}</td><td>${dfAB}</td><td>${fmt(MSAB,4)}</td><td class="highlight-cell">${fmt(FAB,4)}</td><td>${fmt(pAB,4)}</td><td class="${pAB<0.05?'sig-cell':'danger-cell'}">${sigStar(pAB)}</td></tr>
+        <tr><td>Gabimi (error)</td><td>${fmt(SSE,4)}</td><td>${dfE}</td><td>${fmt(MSE,4)}</td><td>—</td><td>—</td><td>—</td></tr>
+      </tbody>
+    </table></div>
+    <br>
+    <div class="section-divider">Mesataret e qelive</div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>${factorA} \\ ${factorB}</th>`;
+  levelsB.forEach(b=>{ html+=`<th>${b}</th>`; });
+  html+=`<th>Mesatarja e rreshtit</th></tr></thead><tbody>`;
+  levelsA.forEach(a=>{
+    html+=`<tr><td>${a}</td>`;
+    levelsB.forEach(b=>{ const v=cells[`${a}|${b}`]; html+=`<td>${v.length?fmt(mean(v),2):'—'}</td>`; });
+    html+=`<td class="highlight-cell">${fmt(meanA[a],2)}</td></tr>`;
+  });
+  html+=`<tr><td><strong>Mesatarja e kolonës</strong></td>`;
+  levelsB.forEach(b=>{ html+=`<td class="highlight-cell">${fmt(meanB[b],2)}</td>`; });
+  html+=`<td class="highlight-cell">${fmt(GM,2)}</td></tr>`;
+  html+=`</tbody></table></div>
+    <br>
+    <div class="charts-grid">
+      <div class="chart-box"><h4>Grafiku i ndërveprimit (A×B)</h4><canvas id="anova2-interaction"></canvas></div>
+      <div class="chart-box"><h4>Mesataret margjinale</h4><canvas id="anova2-marginal"></canvas></div>
+    </div>`;
+  el.innerHTML = html;
+
+// Grafiku i ndërveprimit
+  const iDatasets = levelsA.map((a,i)=>({
+    label:a,
+    data:levelsB.map(b=>{ const v=cells[`${a}|${b}`]; return v.length?mean(v):null; }),
+    borderColor:COLORS[i%COLORS.length], backgroundColor:COLORS[i%COLORS.length]+'44',
+    tension:0.3, fill:false
+  }));
+  chartInstances.push(new Chart(document.getElementById('anova2-interaction'),{
+    type:'line',
+    data:{labels:levelsB, datasets:iDatasets},
+    options:{plugins:{legend:{labels:{color:'#e8eaf0'}}}, scales:{x:{ticks:{color:'#6b7694'},grid:{color:'#232837'}},y:{ticks:{color:'#6b7694'},grid:{color:'#232837'}}}}
+  }));
+
+  chartInstances.push(new Chart(document.getElementById('anova2-marginal'),{
+    type:'bar',
+    data:{labels:[...levelsA.map(a=>`A:${a}`),...levelsB.map(b=>`B:${b}`)],
+      datasets:[{label:'Mesatarja marginale', data:[...levelsA.map(a=>meanA[a]),...levelsB.map(b=>meanB[b])],
+        backgroundColor:[...levelsA.map(()=>COLORS[0]+'88'),...levelsB.map(()=>COLORS[1]+'88')],
+        borderColor:[...levelsA.map(()=>COLORS[0]),...levelsB.map(()=>COLORS[1])], borderWidth:1.5 }]},
+    options:{plugins:{legend:{display:false}}, scales:{x:{ticks:{color:'#6b7694'},grid:{color:'#232837'}},y:{ticks:{color:'#6b7694'},grid:{color:'#232837'}}}}
+  }));
+}
+
+// ──────────────────────────────────────────────────────────
+//  04 REGRESIONI LINEAR
+// ──────────────────────────────────────────────────────────
+function buildRegression() {
+  const yCol = document.getElementById('y-col').value;
+  const xCols = [...document.querySelectorAll('#x-cols-list input:checked')].map(cb=>cb.value);
+  const el = document.getElementById('regression-content');
+  el.innerHTML = '';
+
+  if (!yCol || !xCols.length) {
+    el.innerHTML = '<div class="info-pill">Zgjidhni Y dhe të paktën një variabël X për regresion</div>';
+    return;
+  }
+
+// Ndërto matricën e dizajnit
+  const rows = sheetData.filter(r=>{
+    const y = numVal(r[yCol]);
+    if(y===null) return false;
+    return xCols.every(x=>numVal(r[x])!==null);
+  });
+  const n = rows.length;
+  const p = xCols.length;
+
+  if(n < p+2) {
+    el.innerHTML = '<div class="info-pill">Shumë pak rreshta të vlefshëm për regresion</div>';
+    return;
+  }
+
+  const Y = rows.map(r=>numVal(r[yCol]));
+// Matrica X me konstantën (intercept)
+  const X = rows.map(r=>[1,...xCols.map(c=>numVal(r[c]))]);
+
+// MKT (OLS): b = (X'X)^-1 X'Y
+  const Xt = transpose(X);
+  const XtX = matMul(Xt,X);
+  const XtY = matVec(Xt,Y);
+  const XtXinv = matInv(XtX);
+  if(!XtXinv) { el.innerHTML='<div class="info-pill">Matrica është singulare — nuk mund të llogaritet regresioni</div>'; return; }
+  const b = matVec(XtXinv, XtY);
+
+  const Yhat = X.map(row=>row.reduce((s,v,i)=>s+v*b[i],0));
+  const resid = Y.map((y,i)=>y-Yhat[i]);
+  const SSres = resid.reduce((s,r)=>s+r*r,0);
+  const SStot = Y.reduce((s,y)=>s+(y-mean(Y))**2,0);
+  const R2 = 1-SSres/SStot;
+  const R2adj = 1-(1-R2)*(n-1)/(n-p-1);
+  const MSres = SSres/(n-p-1);
+  const SE_b = b.map((_,i)=>Math.sqrt(MSres*(XtXinv[i]?.[i] ?? 0)));
+
+// Statistikoja F
+  const SSreg = SStot-SSres;
+  const MSreg = SSreg/p;
+  const Fstat = MSres>0?MSreg/MSres:0;
+  const pF = fDist(Fstat,p,n-p-1);
+
+// Statistikat t
+  const tStats = b.map((bi,i)=>SE_b[i]>0?bi/SE_b[i]:0);
+  const pVals = tStats.map((t,i)=>tDist(Math.abs(t),n-p-1));
+
+  const coeffNames = ['Konstanta',...xCols];
+  let eqParts = [`${fmt(b[0],4)}`];
+  xCols.forEach((c,i)=>{ eqParts.push(`${b[i+1]>=0?'+':''} ${fmt(b[i+1],4)} × ${c}`); });
+
+  let html = `
+    <div class="equation-box">
+      Ŷ = ${eqParts.join(' ')}
+      <small>Ekuacioni për ${yCol}</small>
+    </div>
+    <div class="regression-grid">
+      <div>
+        <div class="section-divider">Përmbledhje modeli</div>
+        <div class="stats-grid" style="grid-template-columns:repeat(2,1fr)">
+          <div class="stat-card"><div class="stat-label">R²</div><div class="stat-value">${fmt(R2,4)}</div></div>
+          <div class="stat-card"><div class="stat-label">R² i korrigjuar</div><div class="stat-value">${fmt(R2adj,4)}</div></div>
+          <div class="stat-card"><div class="stat-label">Stat. F</div><div class="stat-value">${fmt(Fstat,3)}</div></div>
+          <div class="stat-card"><div class="stat-label">p (F)</div><div class="stat-value" style="font-size:0.9rem;color:${pF<0.05?'var(--accent4)':'var(--danger)'}">${fmt(pF,4)}</div></div>
+          <div class="stat-card"><div class="stat-label">N</div><div class="stat-value">${n}</div></div>
+          <div class="stat-card"><div class="stat-label">SE</div><div class="stat-value">${fmt(Math.sqrt(MSres),3)}</div></div>
+        </div>
+      </div>
+      <div>
+        <div class="section-divider">Tabela e koeficientëve</div>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Variabla</th><th>Koef. (β)</th><th>SE</th><th>Stat. t</th><th>vlera-p</th><th>Shenja</th></tr></thead>
+          <tbody>`;
+  coeffNames.forEach((name,i)=>{
+    html+=`<tr>
+      <td>${name}</td>
+      <td class="highlight-cell">${fmt(b[i],4)}</td>
+      <td>${fmt(SE_b[i],4)}</td>
+      <td>${fmt(tStats[i],3)}</td>
+      <td>${fmt(pVals[i],4)}</td>
+      <td class="${pVals[i]<0.05?'sig-cell':'danger-cell'}">${sigStar(pVals[i])}</td>
+    </tr>`;
+  });
+  html+=`</tbody></table></div>
+      </div>
+    </div>
+    <br>
+    <div class="charts-grid">
+      <div class="chart-box"><h4>Aktual vs të parashikuara</h4><canvas id="reg-scatter"></canvas></div>
+      <div class="chart-box"><h4>Mbetjet vs të parashikuara</h4><canvas id="reg-resid"></canvas></div>
+      <div class="chart-box"><h4>Shpërndarja e mbetjeve</h4><canvas id="reg-hist"></canvas></div>`;
+  if(xCols.length===1){
+    html+=`<div class="chart-box"><h4>Vija e regresionit — ${xCols[0]}</h4><canvas id="reg-line"></canvas></div>`;
+  }
+  html+=`</div>`;
+  el.innerHTML = html;
+
+  chartInstances.push(new Chart(document.getElementById('reg-scatter'),{
+    type:'scatter',
+    data:{datasets:[
+      {label:'Aktual vs të parashikuara', data:Yhat.map((y,i)=>({x:y,y:Y[i]})), backgroundColor:'rgba(167,100,255,0.5)', borderColor:'#a764ff', pointRadius:3},
+      {label:'Përputhje e plotë', data:[{x:Math.min(...Y),y:Math.min(...Y)},{x:Math.max(...Y),y:Math.max(...Y)}], borderColor:'#232837', showLine:true, pointRadius:0, fill:false, borderDash:[5,5]}
+    ]},
+    options:{plugins:{legend:{labels:{color:'#e8eaf0'}}}, scales:{x:{title:{display:true,text:'Të parashikuara',color:'#6b7694'},ticks:{color:'#6b7694'},grid:{color:'#232837'}},y:{title:{display:true,text:'Aktual',color:'#6b7694'},ticks:{color:'#6b7694'},grid:{color:'#232837'}}}}
+  }));
+
+  chartInstances.push(new Chart(document.getElementById('reg-resid'),{
+    type:'scatter',
+    data:{datasets:[{label:'Mbetjet', data:Yhat.map((y,i)=>({x:y,y:resid[i]})), backgroundColor:'rgba(255,78,205,0.4)', borderColor:'#ff4ecd', pointRadius:3}]},
+    options:{plugins:{legend:{display:false}}, scales:{x:{title:{display:true,text:'Të parashikuara',color:'#6b7694'},ticks:{color:'#6b7694'},grid:{color:'#232837'}},y:{title:{display:true,text:'Mbetja',color:'#6b7694'},ticks:{color:'#6b7694'},grid:{color:'#232837'}}}}
+  }));
+
+  const rBins=10, rMn=Math.min(...resid), rMx=Math.max(...resid), rBw=(rMx-rMn)/rBins||1;
+  const rBuckets=Array(rBins).fill(0), rLabels=[];
+  for(let i=0;i<rBins;i++) rLabels.push(fmt(rMn+i*rBw,2));
+  resid.forEach(v=>{ let b=Math.floor((v-rMn)/rBw); if(b>=rBins)b=rBins-1; rBuckets[b]++; });
+  chartInstances.push(new Chart(document.getElementById('reg-hist'),{
+    type:'bar',
+    data:{labels:rLabels, datasets:[{label:'Frekuenca', data:rBuckets, backgroundColor:'rgba(255,229,72,0.5)', borderColor:'#ffe548', borderWidth:1}]},
+    options:{plugins:{legend:{display:false}}, scales:{x:{ticks:{color:'#6b7694'},grid:{color:'#232837'}},y:{ticks:{color:'#6b7694'},grid:{color:'#232837'}}}}
+  }));
+
+  if(xCols.length===1){
+    const xv=rows.map(r=>numVal(r[xCols[0]]));
+    const sx=[...xv].sort((a,b2)=>a-b2);
+    const lineY=sx.map(x=>b[0]+b[1]*x);
+    chartInstances.push(new Chart(document.getElementById('reg-line'),{
+      type:'scatter',
+      data:{datasets:[
+        {label:'Të dhënat', data:xv.map((x,i)=>({x,y:Y[i]})), backgroundColor:'rgba(0,229,255,0.4)', borderColor:'#00e5ff', pointRadius:3},
+        {label:'Përputhja', data:sx.map((x,i)=>({x,y:lineY[i]})), borderColor:'#ff4ecd', showLine:true, pointRadius:0, fill:false}
+      ]},
+      options:{plugins:{legend:{labels:{color:'#e8eaf0'}}}, scales:{x:{title:{display:true,text:xCols[0],color:'#6b7694'},ticks:{color:'#6b7694'},grid:{color:'#232837'}},y:{title:{display:true,text:yCol,color:'#6b7694'},ticks:{color:'#6b7694'},grid:{color:'#232837'}}}}
+    }));
+  }
+}
+
+// Ndihmës për matrica
+function transpose(m){ return m[0].map((_,i)=>m.map(r=>r[i])); }
+function matMul(A,B){
+  return A.map(r=>B[0].map((_,j)=>r.reduce((s,v,k)=>s+v*B[k][j],0)));
+}
+function matVec(A,v){ return A.map(r=>r.reduce((s,a,j)=>s+a*v[j],0)); }
+function matInv(M){
+  const n=M.length;
+  const aug=M.map((r,i)=>[...r,...Array.from({length:n},(_,j)=>i===j?1:0)]);
+  for(let col=0;col<n;col++){
+    let maxRow=col;
+    for(let row=col+1;row<n;row++) if(Math.abs(aug[row][col])>Math.abs(aug[maxRow][col])) maxRow=row;
+    [aug[col],aug[maxRow]]=[aug[maxRow],aug[col]];
+    const piv=aug[col][col];
+    if(Math.abs(piv)<1e-12) return null;
+    for(let j=0;j<2*n;j++) aug[col][j]/=piv;
+    for(let row=0;row<n;row++){
+      if(row===col) continue;
+      const f=aug[row][col];
+      for(let j=0;j<2*n;j++) aug[row][j]-=f*aug[col][j];
+    }
+  }
+  return aug.map(r=>r.slice(n));
+}
+
+// ──────────────────────────────────────────────────────────
+//  05 ANALIZA E INTERVALEVE KOHORE
+// ──────────────────────────────────────────────────────────
+function buildTimeAnalysis() {
+  const yCol = document.getElementById('y-col').value;
+  const timeCol = document.getElementById('time-col').value;
+  const el = document.getElementById('time-content');
+  const prevRollEl = document.getElementById('roll-window');
+  const prevMaEl = document.getElementById('ma-window');
+  const prevRoll = prevRollEl ? parseInt(prevRollEl.value, 10) : NaN;
+  const prevMa = prevMaEl ? parseInt(prevMaEl.value, 10) : NaN;
+
+  ['ts-main','ts-rolling','ts-diff','ts-growth'].forEach(id => {
+    const canvas = document.getElementById(id);
+    const existing = canvas && typeof Chart !== 'undefined' ? Chart.getChart(canvas) : null;
+    if (existing) {
+      existing.destroy();
+      chartInstances = chartInstances.filter(c => c !== existing);
+    }
+  });
+
+  el.innerHTML = '';
+
+  if (!yCol || !timeCol) {
+    el.innerHTML = '<div class="info-pill">Zgjidhni Y dhe një kolonë kohë/datë për analizën kohore</div>';
+    return;
+  }
+
+// Harto dhe rendit
+  const rows = sheetData
+    .map(r=>({ t: r[timeCol], v: numVal(r[yCol]) }))
+    .filter(r=>r.v!==null && r.t!=='');
+
+  rows.sort((a,b)=>{
+    const da=new Date(a.t), db=new Date(b.t);
+    return isNaN(da)?String(a.t).localeCompare(String(b.t)):da-db;
+  });
+
+  const labels = rows.map(r=>String(r.t));
+  const vals = rows.map(r=>r.v);
+  const n = vals.length;
+  if(n<2){ el.innerHTML='<div class="info-pill">Shumë pak të dhëna të renditura në kohë</div>'; return; }
+
+  const maxWin = Math.max(2, Math.floor(n / 2));
+// Statistika rrotulluese — ripërdor vlerat e UI gjatë rifreskimit
+  let w = Number.isFinite(prevRoll)
+    ? Math.min(Math.max(prevRoll, 2), maxWin)
+    : Math.max(3, Math.min(10, Math.floor(n * 0.1)));
+  w = Math.min(w, maxWin);
+  const rollingMean=[], rollingSD=[];
+  for(let i=0;i<n;i++){
+    const start=Math.max(0,i-Math.floor(w/2));
+    const end=Math.min(n,start+w);
+    const slice=vals.slice(start,end);
+    rollingMean.push(mean(slice));
+    rollingSD.push(stddev(slice));
+  }
+
+// Mesatarja lëvizëse (e thjeshtë)
+  let maWindow = Number.isFinite(prevMa)
+    ? Math.min(Math.max(prevMa, 1), maxWin)
+    : Math.max(2, Math.floor(n / 10));
+  maWindow = Math.min(maWindow, maxWin);
+  const ma=[];
+  for(let i=0;i<n;i++){
+    const start=Math.max(0,i-maWindow+1);
+    ma.push(mean(vals.slice(start,i+1)));
+  }
+
+// Diferenca dhe normat e rritjes
+  const diffs=[], growth=[];
+  for(let i=1;i<n;i++){
+    diffs.push(vals[i]-vals[i-1]);
+    growth.push(vals[i-1]!==0?((vals[i]-vals[i-1])/Math.abs(vals[i-1]))*100:null);
+  }
+
+// Përmbledhje sipas intervalit (grupim në segmente të barabarta)
+  const nBuckets = Math.min(12, Math.floor(n/3));
+  const bucketSize = Math.ceil(n/nBuckets);
+  const intervals=[];
+  for(let i=0;i<nBuckets;i++){
+    const sl=vals.slice(i*bucketSize,(i+1)*bucketSize);
+    if(!sl.length) continue;
+    intervals.push({
+      label:`${labels[i*bucketSize]} … ${labels[Math.min((i+1)*bucketSize-1,n-1)]}`,
+      n:sl.length, mean:mean(sl), sd:stddev(sl), min:Math.min(...sl), max:Math.max(...sl)
+    });
+  }
+
+// Zbulimi i trendit (linear i thjeshtë)
+  const xi = vals.map((_,i)=>i);
+  const xm=mean(xi), ym=mean(vals);
+  let num2=0,den2=0;
+  xi.forEach((x,i)=>{ num2+=(x-xm)*(vals[i]-ym); den2+=(x-xm)**2; });
+  const slope=den2?num2/den2:0;
+  const intercept=ym-slope*xm;
+  const trendLine=xi.map(x=>intercept+slope*x);
+  const trendDir=slope>0.001?'↑ Ngjitës':slope<-0.001?'↓ Zbritës':'→ Pa trend të qartë';
+
+  let html=`
+    <div class="interval-params">
+      <div class="config-group">
+        <label>Dritarja rrotulluese (pika)</label>
+        <input type="number" id="roll-window" value="${w}" min="2" max="${Math.floor(n/2)}" style="width:80px">
+      </div>
+      <div class="config-group">
+        <label>Dritarja MA (mesatarja lëvizëse)</label>
+        <input type="number" id="ma-window" value="${maWindow}" min="1" max="${Math.floor(n/2)}" style="width:80px">
+      </div>
+      <button class="btn-analyze" onclick="rebuildTime()">↻ Rifresko</button>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-label">Nr. pikëve</div><div class="stat-value">${n}</div></div>
+      <div class="stat-card"><div class="stat-label">Mesatarja</div><div class="stat-value">${fmt(mean(vals),3)}</div></div>
+      <div class="stat-card"><div class="stat-label">Shk. std</div><div class="stat-value">${fmt(stddev(vals),3)}</div></div>
+      <div class="stat-card"><div class="stat-label">Trendi</div><div class="stat-value" style="font-size:0.9rem;color:var(--accent3)">${trendDir}</div></div>
+      <div class="stat-card"><div class="stat-label">Pjerrësia</div><div class="stat-value">${fmt(slope,4)}</div></div>
+      <div class="stat-card"><div class="stat-label">Ndryshimi total</div><div class="stat-value" style="color:${vals[n-1]>vals[0]?'var(--accent4)':'var(--danger)'}">${fmt(vals[n-1]-vals[0],3)}</div></div>
+    </div>
+    <div class="charts-grid">
+      <div class="chart-box" style="grid-column:span 2"><h4>Seria kohore me trend dhe mesataren lëvizëse</h4><canvas id="ts-main"></canvas></div>
+      <div class="chart-box"><h4>Mesatarja rrotulluese ± 1 shk. std</h4><canvas id="ts-rolling"></canvas></div>
+      <div class="chart-box"><h4>Ndryshimi periudhë mbi periudhë</h4><canvas id="ts-diff"></canvas></div>
+      <div class="chart-box"><h4>Norma e rritjes (%)</h4><canvas id="ts-growth"></canvas></div>
+    </div>
+    <br>
+    <div class="section-divider">Tabela përmbledhëse e intervaleve</div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Intervali</th><th>N</th><th>Mesatarja</th><th>Shk. std</th><th>Min</th><th>Maks</th><th>Gama</th></tr></thead>
+      <tbody>`;
+  intervals.forEach(iv=>{
+    html+=`<tr>
+      <td>${iv.label}</td>
+      <td>${iv.n}</td>
+      <td class="highlight-cell">${fmt(iv.mean,3)}</td>
+      <td>${fmt(iv.sd,3)}</td>
+      <td>${fmt(iv.min,3)}</td>
+      <td>${fmt(iv.max,3)}</td>
+      <td>${fmt(iv.max-iv.min,3)}</td>
+    </tr>`;
+  });
+  html+=`</tbody></table></div>`;
+  el.innerHTML=html;
+
+// Grafiku i serisë kohore
+  chartInstances.push(new Chart(document.getElementById('ts-main'),{
+    type:'line',
+    data:{labels, datasets:[
+      {label:yCol, data:vals, borderColor:'#00e5ff', backgroundColor:'rgba(0,229,255,0.08)', fill:true, tension:0.3, pointRadius:n>100?0:2, borderWidth:1.5},
+      {label:'MA('+maWindow+')', data:ma, borderColor:'#ffe548', fill:false, tension:0.3, pointRadius:0, borderWidth:2, borderDash:[4,3]},
+      {label:'Trendi', data:trendLine, borderColor:'#ff4ecd', fill:false, tension:0, pointRadius:0, borderWidth:1.5, borderDash:[8,4]},
+    ]},
+    options:{plugins:{legend:{labels:{color:'#e8eaf0'}}}, scales:{x:{ticks:{color:'#6b7694',maxTicksLimit:12},grid:{color:'#232837'}},y:{ticks:{color:'#6b7694'},grid:{color:'#232837'}}}}
+  }));
+
+  const upper=rollingMean.map((m,i)=>m+rollingSD[i]);
+  const lower=rollingMean.map((m,i)=>m-rollingSD[i]);
+  chartInstances.push(new Chart(document.getElementById('ts-rolling'),{
+    type:'line',
+    data:{labels, datasets:[
+      {label:'Sipër (mes.+shk.std)', data:upper, borderColor:'rgba(93,255,138,0.4)', fill:'+1', backgroundColor:'rgba(93,255,138,0.08)', tension:0.3, pointRadius:0, borderWidth:1},
+      {label:'Mesatarja rrotulluese', data:rollingMean, borderColor:'#5dff8a', fill:false, tension:0.3, pointRadius:0, borderWidth:2},
+      {label:'Poshtë (mes.−shk.std)', data:lower, borderColor:'rgba(93,255,138,0.4)', fill:false, tension:0.3, pointRadius:0, borderWidth:1},
+    ]},
+    options:{plugins:{legend:{labels:{color:'#e8eaf0'}}}, scales:{x:{ticks:{color:'#6b7694',maxTicksLimit:10},grid:{color:'#232837'}},y:{ticks:{color:'#6b7694'},grid:{color:'#232837'}}}}
+  }));
+
+  chartInstances.push(new Chart(document.getElementById('ts-diff'),{
+    type:'bar',
+    data:{labels:labels.slice(1), datasets:[{label:'Ndryshimi Δ', data:diffs,
+      backgroundColor:diffs.map(d=>d>=0?'rgba(93,255,138,0.55)':'rgba(255,68,68,0.55)'),
+      borderColor:diffs.map(d=>d>=0?'#5dff8a':'#ff4444'), borderWidth:1}]},
+    options:{plugins:{legend:{display:false}}, scales:{x:{ticks:{color:'#6b7694',maxTicksLimit:10},grid:{color:'#232837'}},y:{ticks:{color:'#6b7694'},grid:{color:'#232837'}}}}
+  }));
+
+  const gValid=growth.filter(v=>v!==null);
+  chartInstances.push(new Chart(document.getElementById('ts-growth'),{
+    type:'line',
+    data:{labels:labels.slice(1), datasets:[{label:'Rritja %', data:growth,
+      borderColor:'#a764ff', backgroundColor:'rgba(167,100,255,0.08)', fill:true, tension:0.3, pointRadius:n>100?0:2, borderWidth:1.5}]},
+    options:{plugins:{legend:{display:false}}, scales:{x:{ticks:{color:'#6b7694',maxTicksLimit:10},grid:{color:'#232837'}},y:{ticks:{color:'#6b7694'},grid:{color:'#232837'}}}}
+  }));
+}
+
+function rebuildTime() {
+  buildTimeAnalysis();
+}
+</script>
+</body>
+</html>
